@@ -1,0 +1,2132 @@
+<!doctype html>
+<html lang="zh-CN" class="scroll-smooth">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>AI 训练师 | 大模型微调 · 数据标注 · 提示工程</title>
+  <meta name="description" content="AI 训练师个人官网：SFT、RLHF、DPO、对齐评估，数据工程与提示词优化全流程落地。">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://code.iconify.design/iconify-icon/1.0.8/iconify-icon.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            base: { DEFAULT: '#0F172A' },
+            accent: { DEFAULT: '#06B6D4' },
+            vibe: {
+              a: '#22d3ee',
+              b: '#a78bfa',
+              c: '#60a5fa'
+            }
+          },
+          boxShadow: {
+            glow: '0 0 0 1px rgb(6 182 212 / 0.15), 0 10px 30px -12px rgb(6 182 212 / 0.25)',
+            glass: '0 0 0 1px rgb(255 255 255 / 0.12), 0 18px 60px -30px rgb(0 0 0 / 0.65)'
+          },
+          backgroundImage: {
+            'mesh': 'radial-gradient(900px 420px at 14% 22%, rgba(34,211,238,0.28), rgba(34,211,238,0) 55%), radial-gradient(820px 480px at 82% 18%, rgba(167,139,250,0.26), rgba(167,139,250,0) 55%), radial-gradient(760px 520px at 60% 92%, rgba(96,165,250,0.20), rgba(96,165,250,0) 52%), linear-gradient(180deg, rgba(3,6,20,0.78) 0%, rgba(6,10,28,0.70) 55%, rgba(3,6,20,0.88) 100%)'
+          },
+          spacing: {
+            'section': '5.5rem'
+          }
+        },
+        container: {
+          center: true,
+          padding: '1rem'
+        }
+      }
+    }
+  </script>
+  <style>
+    .reveal { opacity: 0; transform: translateY(12px); transition: opacity .6s ease, transform .6s ease; will-change: opacity, transform; }
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+    .nav-blur { backdrop-filter: saturate(140%) blur(10px); }
+    html, body { height: 100%; }
+    body { overflow: hidden; }
+    .page-bg {
+      background-image: url("./bg.jpg");
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      filter: saturate(0.95) contrast(1.06) hue-rotate(195deg);
+    }
+    .mystic-img {
+      filter: saturate(0.65) contrast(1.08) brightness(0.72) hue-rotate(200deg);
+    }
+    .mystic-illust {
+      filter: saturate(0.85) contrast(1.08) brightness(0.92) hue-rotate(195deg);
+    }
+    .glass {
+      background: rgba(18, 24, 44, 0.38);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 22px 70px -48px rgba(0,0,0,0.75);
+      backdrop-filter: blur(18px) saturate(145%);
+    }
+    .glass-strong {
+      background: rgba(10, 14, 28, 0.52);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.08), 0 26px 86px -56px rgba(0,0,0,0.80);
+      backdrop-filter: blur(22px) saturate(150%);
+    }
+    .glass, .glass-strong {
+      position: relative;
+      overflow: hidden;
+    }
+    .glass::after, .glass-strong::after {
+      content: "";
+      position: absolute;
+      inset: -40%;
+      background: linear-gradient(120deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.18) 45%, rgba(255,255,255,0) 70%);
+      transform: translateX(-60%) rotate(10deg);
+      opacity: 0;
+      pointer-events: none;
+    }
+    @keyframes sweep {
+      from { transform: translateX(-60%) rotate(10deg); }
+      to { transform: translateX(60%) rotate(10deg); }
+    }
+    body.is-scrolling .glass::after { opacity: .55; animation: sweep .65s ease; }
+    body.is-scrolling .glass-strong::after { opacity: .45; animation: sweep .65s ease; }
+    .transition-overlay {
+      position: fixed;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+      mix-blend-mode: screen;
+    }
+    .transition-overlay::before {
+      content: "";
+      position: absolute;
+      inset: -20%;
+      background:
+        radial-gradient(40% 35% at 30% 35%, rgba(34,211,238,0.75), rgba(34,211,238,0) 60%),
+        radial-gradient(35% 40% at 70% 40%, rgba(167,139,250,0.65), rgba(167,139,250,0) 62%),
+        radial-gradient(45% 35% at 50% 70%, rgba(96,165,250,0.55), rgba(96,165,250,0) 60%),
+        radial-gradient(65% 65% at 50% 50%, rgba(8,10,24,0.95), rgba(8,10,24,0.98) 70%);
+      transform: scale(0.88);
+      filter: blur(14px);
+      opacity: 0;
+    }
+    @keyframes portal {
+      0% { opacity: 0; transform: scale(0.9); }
+      45% { opacity: 1; transform: scale(1); }
+      100% { opacity: 0; transform: scale(1.12); }
+    }
+    .transition-overlay.show { opacity: 1; }
+    .transition-overlay.show::before { animation: portal .85s ease; }
+    .glow-ring {
+      box-shadow: 0 0 0 1px rgba(6,182,212,0.22), 0 14px 50px -36px rgba(34,211,238,0.55);
+    }
+    @keyframes shimmer {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 200% 50%; }
+    }
+    .shimmer-text {
+      background-image: linear-gradient(90deg, rgba(255,255,255,0.88), rgba(34,211,238,1), rgba(167,139,250,1), rgba(255,255,255,0.9));
+      background-size: 200% 100%;
+      background-position: 0% 50%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: shimmer 3.2s linear infinite;
+      text-shadow: 0 0 26px rgba(167,139,250,0.20), 0 0 22px rgba(34,211,238,0.18);
+    }
+    .headline-frame {
+      position: relative;
+      isolation: isolate;
+    }
+    .headline-frame::before {
+      content: "";
+      position: absolute;
+      inset: -18px;
+      border-radius: 28px;
+      background: radial-gradient(420px 180px at 50% 40%, rgba(34,211,238,0.22), rgba(34,211,238,0) 65%),
+                  radial-gradient(380px 220px at 68% 56%, rgba(167,139,250,0.18), rgba(167,139,250,0) 60%);
+      filter: blur(12px);
+      opacity: 0.9;
+      z-index: -1;
+      pointer-events: none;
+    }
+    @keyframes char-bounce {
+      0%, 100% { transform: translateY(0) scale(1); }
+      35% { transform: translateY(-5px) scale(1.02); }
+      55% { transform: translateY(1px) scale(0.99); }
+    }
+    .jump-char {
+      display: inline-block;
+      will-change: transform;
+      animation: char-bounce 1.9s ease-in-out infinite;
+      animation-delay: var(--d, 0ms);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .jump-char { animation: none !important; }
+      .shimmer-text { animation: none !important; }
+    }
+    .starfield {
+      position: fixed;
+      inset: 0;
+      z-index: -20;
+      opacity: 1;
+      pointer-events: none;
+      mix-blend-mode: screen;
+      filter: saturate(1.45) contrast(1.12) drop-shadow(0 0 18px rgba(34,211,238,0.35)) drop-shadow(0 0 26px rgba(167,139,250,0.25));
+    }
+    .panel-shell {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+    }
+    .tilt-3d {
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+    .tilt-pop {
+      transform: translateZ(18px);
+      transform-style: preserve-3d;
+    }
+    .float-3d {
+      transform-style: preserve-3d;
+      animation: float3d 6.8s ease-in-out infinite;
+    }
+    @keyframes float3d {
+      0%, 100% { transform: translate3d(0, 0, 0) rotateX(0deg) rotateY(0deg); }
+      50% { transform: translate3d(0, -8px, 0) rotateX(1.2deg) rotateY(-1.4deg); }
+    }
+    .panel-fx {
+      position: absolute;
+      inset: -25%;
+      pointer-events: none;
+      opacity: 0;
+      mix-blend-mode: screen;
+      filter: blur(10px) saturate(1.6);
+    }
+    .panel-fx::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(120deg, rgba(34,211,238,0) 0%, rgba(34,211,238,0.95) 42%, rgba(167,139,250,0.72) 55%, rgba(34,211,238,0) 72%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0) 0px, rgba(255,255,255,0) 6px, rgba(255,255,255,0.22) 7px, rgba(255,255,255,0) 10px),
+        radial-gradient(520px 300px at 50% 50%, rgba(96,165,250,0.28), rgba(96,165,250,0) 70%);
+      transform: translateX(-55%) rotate(8deg);
+      opacity: 0.0;
+    }
+    .panel-fx.play { opacity: 1; }
+    .panel-fx.play::before { animation: boltWave .4s ease; }
+    @keyframes boltWave {
+      0% { opacity: 0; transform: translateX(-70%) rotate(10deg) scale(0.98); }
+      35% { opacity: 1; transform: translateX(-8%) rotate(8deg) scale(1.02); }
+      100% { opacity: 0; transform: translateX(70%) rotate(6deg) scale(1.08); }
+    }
+    #panelContent {
+      position: relative;
+    }
+    #panelContent.typing-fx {
+      animation: panelElectric .2s steps(2) both;
+      -webkit-mask-image: linear-gradient(90deg, rgba(0,0,0,0.0) 0%, rgba(0,0,0,1) 16%, rgba(0,0,0,1) 100%);
+      -webkit-mask-size: 220% 100%;
+      -webkit-mask-position: 0% 0%;
+      mask-image: linear-gradient(90deg, rgba(0,0,0,0.0) 0%, rgba(0,0,0,1) 16%, rgba(0,0,0,1) 100%);
+      mask-size: 220% 100%;
+      mask-position: 0% 0%;
+      animation: panelElectric .2s steps(2) both, panelReveal .2s ease both;
+    }
+    @keyframes panelReveal {
+      from { -webkit-mask-position: 0% 0%; mask-position: 0% 0%; }
+      to { -webkit-mask-position: 100% 0%; mask-position: 100% 0%; }
+    }
+    @keyframes panelElectric {
+      0% { filter: brightness(1.35) contrast(1.08) saturate(1.3); }
+      50% { filter: brightness(0.92) contrast(1.18) saturate(1.5); }
+      100% { filter: brightness(1) contrast(1) saturate(1); }
+    }
+    @keyframes panelBlurIn {
+      0% { filter: blur(16px) brightness(1.1); opacity: 0.25; }
+      60% { filter: blur(4px) brightness(1.25); opacity: 1; }
+      100% { filter: blur(0px) brightness(1); opacity: 1; }
+    }
+    #panelContent.typing-fx::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -12%;
+      width: 28%;
+      height: 100%;
+      pointer-events: none;
+      mix-blend-mode: screen;
+      background: linear-gradient(90deg, rgba(34,211,238,0), rgba(34,211,238,0.35), rgba(167,139,250,0.25), rgba(34,211,238,0));
+      filter: blur(8px);
+      animation: caretSweep .2s ease both;
+    }
+    @keyframes caretSweep {
+      from { transform: translateX(0); opacity: 0.0; }
+      30% { opacity: 1; }
+      to { transform: translateX(420%); opacity: 0; }
+    }
+    #panelContent.typing-fx * {
+      text-shadow: 0 0 18px rgba(34,211,238,0.22), 0 0 18px rgba(167,139,250,0.16);
+      animation: panelBlurIn .2s ease both;
+    }
+    .particles {
+      position: fixed;
+      inset: 0;
+      z-index: -18;
+      opacity: 0.95;
+      pointer-events: none;
+      mix-blend-mode: screen;
+      filter: saturate(1.35) drop-shadow(0 0 14px rgba(96,165,250,0.22));
+    }
+    .entry-flash {
+      position: fixed;
+      inset: 0;
+      z-index: 58;
+      pointer-events: none;
+      opacity: 0;
+      mix-blend-mode: screen;
+      background:
+        radial-gradient(720px 420px at 50% 45%, rgba(34,211,238,0.85), rgba(34,211,238,0) 62%),
+        radial-gradient(640px 420px at 62% 52%, rgba(167,139,250,0.66), rgba(167,139,250,0) 64%),
+        radial-gradient(980px 620px at 50% 50%, rgba(96,165,250,0.48), rgba(96,165,250,0) 74%),
+        repeating-linear-gradient(90deg, rgba(34,211,238,0.0) 0px, rgba(34,211,238,0.0) 10px, rgba(34,211,238,0.18) 11px, rgba(34,211,238,0.0) 14px);
+      animation: entryFlash 1.65s ease both;
+      filter: saturate(1.45);
+    }
+    @keyframes entryFlash {
+      0% { opacity: 0; transform: scale(0.96); filter: blur(22px); }
+      14% { opacity: 1; transform: scale(1.04); filter: blur(10px); }
+      36% { opacity: 0.65; transform: scale(1.02); filter: blur(12px); }
+      55% { opacity: 1; transform: scale(1.06); filter: blur(8px); }
+      100% { opacity: 0; transform: scale(1.16); filter: blur(30px); }
+    }
+    .entry-flash::before {
+      content: "";
+      position: absolute;
+      inset: -30%;
+      background: conic-gradient(from 210deg at 50% 50%, rgba(34,211,238,0), rgba(34,211,238,0.26), rgba(167,139,250,0.18), rgba(34,211,238,0));
+      opacity: 0.85;
+      filter: blur(18px);
+      animation: entrySpin 1.65s ease both;
+    }
+    @keyframes entrySpin {
+      0% { transform: rotate(-18deg) scale(0.9); opacity: 0; }
+      18% { opacity: 1; }
+      100% { transform: rotate(38deg) scale(1.12); opacity: 0; }
+    }
+    .grain-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 26;
+      pointer-events: none;
+      opacity: 0.10;
+      mix-blend-mode: soft-light;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+      background-size: 220px 220px;
+      animation: grainShift 5.2s steps(12) infinite;
+    }
+    @keyframes grainShift {
+      0% { background-position: 0 0; }
+      100% { background-position: 220px 220px; }
+    }
+    .glitch {
+      position: relative;
+      display: inline-block;
+      text-shadow: 0 0 18px rgba(34,211,238,0.22), 0 0 22px rgba(167,139,250,0.18);
+    }
+    .glitch::before,
+    .glitch::after {
+      content: attr(data-glitch);
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.75;
+    }
+    .glitch::before {
+      transform: translate3d(1px, 0, 0);
+      color: rgba(34,211,238,0.95);
+      mix-blend-mode: screen;
+      clip-path: inset(0 0 0 0);
+      animation: glitchClip 2.1s steps(14) infinite, glitchShift 1.3s steps(2) infinite;
+    }
+    .glitch::after {
+      transform: translate3d(-1px, 0, 0);
+      color: rgba(167,139,250,0.90);
+      mix-blend-mode: screen;
+      clip-path: inset(0 0 0 0);
+      animation: glitchClip2 2.4s steps(16) infinite, glitchShift2 1.6s steps(2) infinite;
+    }
+    @keyframes glitchShift {
+      0%, 92%, 100% { transform: translate3d(1px, 0, 0); }
+      93% { transform: translate3d(3px, -1px, 0); }
+      96% { transform: translate3d(0px, 1px, 0); }
+    }
+    @keyframes glitchShift2 {
+      0%, 88%, 100% { transform: translate3d(-1px, 0, 0); }
+      89% { transform: translate3d(-3px, 1px, 0); }
+      95% { transform: translate3d(-1px, -1px, 0); }
+    }
+    @keyframes glitchClip {
+      0% { clip-path: inset(0 0 92% 0); }
+      10% { clip-path: inset(6% 0 76% 0); }
+      20% { clip-path: inset(74% 0 10% 0); }
+      30% { clip-path: inset(44% 0 42% 0); }
+      40% { clip-path: inset(14% 0 68% 0); }
+      50% { clip-path: inset(56% 0 26% 0); }
+      60% { clip-path: inset(24% 0 60% 0); }
+      70% { clip-path: inset(82% 0 8% 0); }
+      80% { clip-path: inset(34% 0 46% 0); }
+      90% { clip-path: inset(8% 0 80% 0); }
+      100% { clip-path: inset(0 0 92% 0); }
+    }
+    @keyframes glitchClip2 {
+      0% { clip-path: inset(86% 0 4% 0); }
+      12% { clip-path: inset(52% 0 32% 0); }
+      24% { clip-path: inset(12% 0 70% 0); }
+      36% { clip-path: inset(38% 0 44% 0); }
+      48% { clip-path: inset(72% 0 14% 0); }
+      60% { clip-path: inset(22% 0 58% 0); }
+      72% { clip-path: inset(62% 0 22% 0); }
+      84% { clip-path: inset(8% 0 78% 0); }
+      100% { clip-path: inset(86% 0 4% 0); }
+    }
+    .panel-title {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-variant-ligatures: none;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .panel-title::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      transform: translateY(-50%);
+      background: linear-gradient(90deg, rgba(34,211,238,0), rgba(34,211,238,0.55), rgba(167,139,250,0.45), rgba(34,211,238,0));
+      opacity: 0;
+      filter: blur(.2px);
+    }
+    .panel-title.scanning::after {
+      opacity: 1;
+      animation: titleScan .9s ease;
+    }
+    @keyframes titleScan {
+      0% { transform: translateY(-50%) translateX(-40%); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-50%) translateX(40%); opacity: 0; }
+    }
+    .hud-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      pointer-events: none;
+      opacity: 0.65;
+      mix-blend-mode: screen;
+      background:
+        repeating-linear-gradient(180deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 1px, rgba(255,255,255,0) 3px, rgba(255,255,255,0) 6px),
+        radial-gradient(900px 500px at 20% 18%, rgba(34,211,238,0.10), rgba(34,211,238,0) 60%),
+        radial-gradient(800px 520px at 80% 20%, rgba(167,139,250,0.10), rgba(167,139,250,0) 62%),
+        radial-gradient(900px 650px at 50% 90%, rgba(96,165,250,0.08), rgba(96,165,250,0) 64%);
+      animation: scan 8s linear infinite;
+    }
+    @keyframes scan {
+      0% { background-position: 0 0, 0 0, 0 0, 0 0; }
+      100% { background-position: 0 220px, 0 0, 0 0, 0 0; }
+    }
+    .cursor-glow {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 520px;
+      height: 520px;
+      margin-left: -260px;
+      margin-top: -260px;
+      z-index: 30;
+      pointer-events: none;
+      opacity: 0;
+      mix-blend-mode: screen;
+      background: radial-gradient(circle at 50% 50%, rgba(34,211,238,0.28), rgba(167,139,250,0.14) 38%, rgba(96,165,250,0.08) 56%, rgba(0,0,0,0) 72%);
+      filter: blur(2px);
+      transform: translate3d(var(--mx, -9999px), var(--my, -9999px), 0);
+      transition: opacity .25s ease;
+    }
+    .cursor-glow.on { opacity: 0.85; }
+    @keyframes caret {
+      0%, 45% { opacity: 1; }
+      46%, 100% { opacity: 0; }
+    }
+    .type-caret {
+      display: inline-block;
+      width: 10px;
+      height: 1em;
+      margin-left: 2px;
+      transform: translateY(2px);
+      border-radius: 999px;
+      background: linear-gradient(180deg, rgba(34,211,238,1), rgba(167,139,250,1));
+      box-shadow: 0 0 22px rgba(34,211,238,0.55), 0 0 32px rgba(167,139,250,0.38), 0 0 54px rgba(96,165,250,0.20);
+      animation: caret 1s steps(1) infinite;
+    }
+    .typed-char {
+      display: inline-block;
+      will-change: transform, opacity;
+      animation: typed-in .26s ease both, flicker 1.8s steps(2) infinite;
+    }
+    @keyframes typed-in {
+      from { opacity: 0; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes flicker {
+      0%, 92%, 100% { filter: brightness(1); }
+      93% { filter: brightness(1.25); }
+      96% { filter: brightness(0.95); }
+    }
+    .transition-overlay .data-stream {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      background:
+        repeating-linear-gradient(90deg, rgba(34,211,238,0.0) 0px, rgba(34,211,238,0.0) 10px, rgba(34,211,238,0.40) 11px, rgba(34,211,238,0.0) 14px),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0) 0px, rgba(255,255,255,0) 8px, rgba(255,255,255,0.22) 9px, rgba(255,255,255,0) 12px),
+        radial-gradient(520px 260px at 50% 50%, rgba(167,139,250,0.26), rgba(167,139,250,0) 64%),
+        radial-gradient(640px 320px at 55% 48%, rgba(96,165,250,0.22), rgba(96,165,250,0) 68%);
+      filter: saturate(1.35);
+      transform: translate3d(0, 0, 0);
+      mix-blend-mode: screen;
+    }
+    @keyframes stream {
+      0% { background-position: 0 0, 0 0, 50% 50%; opacity: 0; }
+      25% { opacity: 1; }
+      100% { background-position: 360px 0, 0 240px, 50% 50%, 55% 48%; opacity: 0; }
+    }
+    .transition-overlay.show .data-stream { animation: stream .85s ease; }
+    .boot-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 140;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(900px 520px at 50% 35%, rgba(34,211,238,0.20), rgba(34,211,238,0) 62%),
+        radial-gradient(860px 560px at 62% 42%, rgba(167,139,250,0.16), rgba(167,139,250,0) 64%),
+        radial-gradient(1100px 700px at 50% 60%, rgba(96,165,250,0.12), rgba(96,165,250,0) 72%),
+        linear-gradient(180deg, rgba(3,6,20,0.92), rgba(3,6,20,0.86));
+      backdrop-filter: blur(10px) saturate(1.35);
+    }
+    .boot-overlay::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.75;
+      mix-blend-mode: screen;
+      background:
+        repeating-linear-gradient(180deg, rgba(255,255,255,0.06) 0px, rgba(255,255,255,0.06) 1px, rgba(255,255,255,0) 3px, rgba(255,255,255,0) 6px),
+        radial-gradient(520px 260px at 50% 50%, rgba(34,211,238,0.12), rgba(34,211,238,0) 70%);
+      animation: bootScan 5.5s linear infinite;
+    }
+    @keyframes bootScan { to { background-position: 0 240px, 0 0; } }
+    .boot-overlay.hide { animation: bootOut .55s ease forwards; }
+    @keyframes bootOut {
+      to { opacity: 0; transform: scale(1.03); filter: blur(12px); pointer-events: none; }
+    }
+    .boot-card {
+      width: min(860px, 92vw);
+      border-radius: 28px;
+      padding: 26px 22px;
+      background: rgba(10, 14, 28, 0.62);
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.08), 0 30px 120px -70px rgba(0,0,0,0.85);
+      position: relative;
+      overflow: hidden;
+    }
+    .boot-card::after {
+      content: "";
+      position: absolute;
+      inset: -40%;
+      background: conic-gradient(from 220deg at 50% 50%, rgba(34,211,238,0), rgba(34,211,238,0.25), rgba(167,139,250,0.18), rgba(96,165,250,0.12), rgba(34,211,238,0));
+      opacity: 0.65;
+      filter: blur(20px);
+      animation: bootSpin 4.2s linear infinite;
+    }
+    @keyframes bootSpin { to { transform: rotate(360deg); } }
+    .boot-ui { position: relative; z-index: 1; }
+    .boot-title {
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: clamp(18px, 2.2vw, 22px);
+    }
+    .boot-sub {
+      margin-top: 10px;
+      color: rgba(255,255,255,0.70);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .boot-hint {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .boot-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      color: rgba(255,255,255,0.85);
+      font-size: 12px;
+    }
+    .boot-key {
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, rgba(34,211,238,0.28), rgba(167,139,250,0.22));
+      border: 1px solid rgba(255,255,255,0.16);
+      box-shadow: 0 0 0 1px rgba(34,211,238,0.10), 0 18px 40px -30px rgba(34,211,238,0.45);
+    }
+    .boot-bar {
+      margin-top: 18px;
+      height: 10px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+      overflow: hidden;
+      position: relative;
+    }
+    .boot-bar > span {
+      position: absolute;
+      inset: 0;
+      width: 34%;
+      background: linear-gradient(90deg, rgba(34,211,238,0), rgba(34,211,238,0.65), rgba(167,139,250,0.45), rgba(34,211,238,0));
+      filter: blur(0.2px);
+      animation: bootLoad 1.25s ease-in-out infinite;
+    }
+    @keyframes bootLoad {
+      0% { transform: translateX(-60%); opacity: 0.4; }
+      55% { opacity: 1; }
+      100% { transform: translateX(240%); opacity: 0.4; }
+    }
+    .boot-fx {
+      position: fixed;
+      inset: 0;
+      z-index: 135;
+      display: grid;
+      place-items: center;
+      pointer-events: none;
+      opacity: 0;
+    }
+    .boot-fx.show { animation: bootFx 1.6s ease both; }
+    @keyframes bootFx {
+      0% { opacity: 0; transform: scale(0.98); }
+      20% { opacity: 1; transform: scale(1.02); }
+      72% { opacity: 1; transform: scale(1.04); }
+      100% { opacity: 0; transform: scale(1.07); }
+    }
+    .boot-fx-text {
+      font-size: clamp(26px, 5vw, 56px);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      text-align: center;
+      padding: 16px 18px;
+      border-radius: 22px;
+      background: rgba(10, 14, 28, 0.35);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 34px 120px -70px rgba(0,0,0,0.85);
+      mix-blend-mode: screen;
+    }
+    .boot-fx-text.float { animation: bootTextRise 1.6s ease both; }
+    @keyframes bootTextRise {
+      0% { opacity: 0; transform: translateY(14px) scale(0.96); filter: blur(16px); }
+      28% { opacity: 1; transform: translateY(-4px) scale(1.03); filter: blur(0px); }
+      72% { opacity: 1; transform: translateY(-8px) scale(1.05); filter: blur(0px); }
+      100% { opacity: 0; transform: translateY(-26px) scale(1.07); filter: blur(14px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      body { overflow: auto; }
+      .hud-overlay { animation: none !important; opacity: 0.18; }
+      .grain-overlay { animation: none !important; opacity: 0.06; }
+      .cursor-glow { display: none !important; }
+      .transition-overlay.show .data-stream { animation: none !important; }
+      .type-caret { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#030614] text-slate-100 antialiased selection:bg-accent/30">
+
+  <div id="bootFx" class="boot-fx" aria-hidden="true">
+    <div id="bootFxText" class="boot-fx-text shimmer-text">Hi, I'm keen. Welcome!</div>
+  </div>
+  <div id="bootOverlay" class="boot-overlay">
+    <div class="boot-card">
+      <div class="boot-ui">
+        <div class="boot-title shimmer-text">SYSTEM BOOT</div>
+        <div class="boot-sub">初始化星海渲染 · HUD 载入 · 模块面板就绪</div>
+        <div class="boot-bar" aria-hidden="true"><span></span></div>
+        <div class="boot-hint">
+          <div class="boot-chip"><span class="boot-key">DOUBLE CLICK</span><span>进入系统</span></div>
+          <div class="boot-chip"><span class="text-white/60">提示：</span><span class="text-white/85">Enter 也可进入</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="starfield" class="starfield"></canvas>
+  <canvas id="particles" class="particles"></canvas>
+  <div id="cursorGlow" class="cursor-glow"></div>
+  <div id="hud" class="hud-overlay"></div>
+  <div id="grain" class="grain-overlay"></div>
+  <div id="entryFlash" class="entry-flash"></div>
+
+  <div class="fixed inset-0" style="z-index:-40">
+    <div id="bgLayer" class="absolute inset-0 page-bg"></div>
+    <div id="meshLayer" class="absolute inset-0 bg-mesh"></div>
+    <div class="absolute inset-0 bg-gradient-to-b from-black/10 via-[#050816]/65 to-[#030614]"></div>
+  </div>
+  <div id="pageTransition" class="transition-overlay"><div class="data-stream" aria-hidden="true"></div></div>
+
+  <!-- 顶部导航 -->
+  <header id="site-nav" class="fixed top-0 inset-x-0 z-50 transition-all duration-300">
+    <div class="mx-auto container">
+      <nav class="mt-3 rounded-2xl px-4 py-3 flex items-center justify-between glass nav-blur transition-all">
+        <a href="#home" class="flex items-center gap-2 group">
+          <img id="avatarImg" src="./avatar.svg" data-avatar-candidates="./avatar.svg,./avatar.jpg,./avatar.jpeg,./avatar.png,./avatar.webp,./avatar.avif,./Avatar.jpg,./Avatar.png,./avatar.JPG,./avatar.PNG,./assets/avatar.svg,./assets/avatar.jpg,./assets/avatar.png,assets/avatar.svg,assets/avatar.jpg,assets/avatar.png,avatar.svg,avatar.jpg,avatar.png,/avatar.svg,/avatar.jpg,/avatar.png,/avatar.webp" alt="头像" class="h-9 w-9 rounded-lg object-cover ring-1 ring-accent/30 bg-white/5 cursor-pointer" title="点击更换头像">
+          <span class="font-semibold tracking-tight text-slate-100">AI 训练师</span>
+        </a>
+        <input id="avatarInput" type="file" accept="image/*" class="hidden" />
+
+        <button id="menu-btn" class="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-white/10 hover:border-white/20 hover:bg-white/5 transition" aria-label="打开菜单" aria-expanded="false">
+          <svg class="h-5 w-5" viewBox="0 0 24 24"><path fill="currentColor" d="M4 7h16M4 12h16M4 17h10"/></svg>
+        </button>
+
+        <ul id="menu" class="hidden md:flex items-center gap-6 text-sm text-white/80">
+          <li><a class="hover:text-accent transition" href="#home">首页</a></li>
+          <li><a class="hover:text-accent transition" href="#about">关于我</a></li>
+          <li><a class="hover:text-accent transition" href="#skills">技能</a></li>
+          <li><a class="hover:text-accent transition" href="#projects">项目</a></li>
+          <li><a class="hover:text-accent transition" href="#datasets">数据集</a></li>
+          <li><a class="hover:text-accent transition" href="#results">模型效果</a></li>
+          <li><a class="hover:text-accent transition" href="#blog">博客</a></li>
+          <li><a class="hover:text-accent transition" href="#contact">联系我</a></li>
+        </ul>
+      </nav>
+
+      <!-- 移动端菜单 -->
+      <div id="mobile-menu" class="md:hidden hidden mt-2 rounded-2xl glass-strong nav-blur">
+        <ul class="p-2 grid gap-1 text-sm">
+          <li><a class="block px-3 py-2 rounded-lg hover:bg-white/5" href="#home">首页</a></li>
+          <li><a class="block px-3 py-2 rounded-lg hover:bg-white/5" href="#about">关于我</a></li>
+          <li><a class="block px-3 py-2 rounded-lg hover:bg-white/5" href="#skills">技能</a></li>
+          <li><a class="block px-3 py-2 rounded-lg hover:bg-white/5" href="#projects">项目</a></li>
+          <li><a class="block px-3 py-2 rounded-lg hover:bg-white/5" href="#datasets">数据集</a></li>
+          <li><a class="block px-3 py-2 rounded-lg hover:bg-white/5" href="#results">模型效果</a></li>
+          <li><a class="block px-3 py-2 rounded-lg hover:bg-white/5" href="#blog">博客</a></li>
+          <li><a class="block px-3 py-2 rounded-lg hover:bg-white/5" href="#contact">联系我</a></li>
+        </ul>
+      </div>
+    </div>
+  </header>
+
+  <!-- 首屏 Hero -->
+  <section id="home" class="h-[100vh] flex items-center pt-24 pb-24 relative overflow-hidden">
+    <div class="pointer-events-none absolute inset-0">
+      <div data-parallax="0.028" class="absolute -top-24 -right-24 h-80 w-80 rounded-full bg-vibe-b/25 blur-3xl"></div>
+      <div data-parallax="0.018" class="absolute -bottom-10 left-24 h-72 w-72 rounded-full bg-vibe-a/18 blur-3xl"></div>
+      <div data-parallax="0.022" class="absolute top-24 left-[55%] h-56 w-56 rounded-full bg-vibe-c/16 blur-3xl"></div>
+    </div>
+    <div class="container relative">
+      <div class="grid lg:grid-cols-2 gap-6 items-stretch">
+        <div data-tilt="10" class="reveal visible glass-strong rounded-3xl px-6 py-7 sm:px-8 sm:py-9 tilt-3d">
+          <div class="flex flex-wrap gap-2 text-xs sm:text-sm text-white/80">
+            <span class="inline-flex items-center gap-2 rounded-full px-3 py-1 bg-white/10 ring-1 ring-white/10">
+              <span class="h-1.5 w-1.5 rounded-full bg-vibe-a"></span> AI 训练师
+            </span>
+            <span class="inline-flex items-center gap-2 rounded-full px-3 py-1 bg-white/10 ring-1 ring-white/10">
+              <span class="h-1.5 w-1.5 rounded-full bg-vibe-b"></span> 大模型微调
+            </span>
+            <span class="inline-flex items-center gap-2 rounded-full px-3 py-1 bg-white/10 ring-1 ring-white/10">
+              <span class="h-1.5 w-1.5 rounded-full bg-vibe-c"></span> 提示工程
+            </span>
+          </div>
+          <h1 class="mt-4 text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[1.12] text-white tilt-pop">
+            AI 训练师 | 让大模型更精准、更可控、更有用
+          </h1>
+          <p class="mt-5 text-white/80 text-base sm:text-lg leading-relaxed">
+            专注 SFT / RLHF / DPO 模型训练、数据工程、提示词优化、模型对齐评估与落地，提供端到端可复用的方法体系与质量保障。
+          </p>
+          <div class="mt-8 flex flex-wrap gap-3">
+          <a href="#projects" data-transition class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-vibe-a to-vibe-b px-5 py-3 font-medium text-base shadow-glow ring-1 ring-white/10 hover:opacity-95 transition">
+              查看项目
+              <svg viewBox="0 0 24 24" class="h-5 w-5"><path fill="currentColor" d="M13 5l7 7-7 7v-5H4v-4h9V5Z"/></svg>
+            </a>
+          <a href="#contact" data-transition class="inline-flex items-center gap-2 rounded-xl px-5 py-3 font-semibold text-base text-white bg-gradient-to-r from-vibe-b/90 to-vibe-c/90 shadow-glow ring-1 ring-white/15 hover:brightness-110 transition">
+              联系合作
+              <svg viewBox="0 0 24 24" class="h-5 w-5"><path fill="currentColor" d="M21 8v10a2 2 0 0 1-2 2H7l-4 3V6a2 2 0 0 1 2-2h10"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <div data-tilt="12" class="reveal visible glass-strong rounded-3xl px-6 py-7 sm:px-8 sm:py-9 min-h-[280px] tilt-3d">
+          <div class="headline-frame">
+            <div class="flex items-center justify-between gap-4">
+              <div class="inline-flex items-center gap-2 rounded-full px-3 py-1 bg-white/10 ring-1 ring-white/10 text-xs text-white/70">
+                <span class="h-1.5 w-1.5 rounded-full bg-accent"></span>
+                Control Deck
+              </div>
+              <div class="text-xs text-white/55">Click to enter</div>
+            </div>
+            <div id="welcomeText" data-type-text="Hi，I'm kenn.Welcom!" class="mt-4 text-xl sm:text-2xl lg:text-3xl font-extrabold tracking-tight"></div>
+          </div>
+
+          <div class="mt-6 grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <button type="button" data-panel-open="about" data-tilt="14" class="group rounded-2xl glass hover:bg-white/10 transition p-4 text-left tilt-3d">
+              <div class="flex items-center gap-3">
+                <span class="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-white/5 ring-1 ring-white/10">
+                  <iconify-icon icon="mdi:account-circle-outline" class="h-5 w-5 text-white/85"></iconify-icon>
+                </span>
+                <div>
+                  <div class="font-semibold text-white">关于我</div>
+                  <div class="text-xs text-white/55">定位与方向</div>
+                </div>
+              </div>
+            </button>
+            <button type="button" data-panel-open="skills" data-tilt="14" class="group rounded-2xl glass hover:bg-white/10 transition p-4 text-left tilt-3d">
+              <div class="flex items-center gap-3">
+                <span class="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-white/5 ring-1 ring-white/10">
+                  <iconify-icon icon="mdi:flash-outline" class="h-5 w-5 text-white/85"></iconify-icon>
+                </span>
+                <div>
+                  <div class="font-semibold text-white">技能</div>
+                  <div class="text-xs text-white/55">训练 / 数据 / 提示</div>
+                </div>
+              </div>
+            </button>
+            <button type="button" data-panel-open="projects" data-tilt="14" class="group rounded-2xl glass hover:bg-white/10 transition p-4 text-left tilt-3d">
+              <div class="flex items-center gap-3">
+                <span class="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-white/5 ring-1 ring-white/10">
+                  <iconify-icon icon="mdi:rocket-launch-outline" class="h-5 w-5 text-white/85"></iconify-icon>
+                </span>
+                <div>
+                  <div class="font-semibold text-white">项目</div>
+                  <div class="text-xs text-white/55">案例与成果</div>
+                </div>
+              </div>
+            </button>
+            <button type="button" data-panel-open="datasets" data-tilt="14" class="group rounded-2xl glass hover:bg-white/10 transition p-4 text-left tilt-3d">
+              <div class="flex items-center gap-3">
+                <span class="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-white/5 ring-1 ring-white/10">
+                  <iconify-icon icon="mdi:database-search-outline" class="h-5 w-5 text-white/85"></iconify-icon>
+                </span>
+                <div>
+                  <div class="font-semibold text-white">数据集</div>
+                  <div class="text-xs text-white/55">标注与质检</div>
+                </div>
+              </div>
+            </button>
+            <button type="button" data-panel-open="results" data-tilt="14" class="group rounded-2xl glass hover:bg-white/10 transition p-4 text-left tilt-3d">
+              <div class="flex items-center gap-3">
+                <span class="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-white/5 ring-1 ring-white/10">
+                  <iconify-icon icon="mdi:chart-line" class="h-5 w-5 text-white/85"></iconify-icon>
+                </span>
+                <div>
+                  <div class="font-semibold text-white">模型效果</div>
+                  <div class="text-xs text-white/55">对比与指标</div>
+                </div>
+              </div>
+            </button>
+            <button type="button" data-panel-open="contact" data-tilt="14" class="group rounded-2xl glass hover:bg-white/10 transition p-4 text-left tilt-3d">
+              <div class="flex items-center gap-3">
+                <span class="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-white/5 ring-1 ring-white/10">
+                  <iconify-icon icon="mdi:email-outline" class="h-5 w-5 text-white/85"></iconify-icon>
+                </span>
+                <div>
+                  <div class="font-semibold text-white">联系</div>
+                  <div class="text-xs text-white/55">合作与沟通</div>
+                </div>
+              </div>
+            </button>
+          </div>
+
+          <div class="mt-4 grid grid-cols-2 gap-3">
+            <button type="button" data-panel-open="blog" class="group rounded-2xl glass hover:bg-white/10 transition px-4 py-3 text-left">
+              <div class="flex items-center gap-3">
+                <iconify-icon icon="mdi:notebook-outline" class="h-5 w-5 text-white/80"></iconify-icon>
+                <div class="font-semibold text-white">博客</div>
+                <div class="ml-auto text-xs text-white/50">Insights</div>
+              </div>
+            </button>
+            <a href="#contact" data-transition class="group rounded-2xl glass hover:bg-white/10 transition px-4 py-3 text-left inline-flex items-center gap-3">
+              <iconify-icon icon="mdi:handshake-outline" class="h-5 w-5 text-white/80"></iconify-icon>
+              <div class="font-semibold text-white">立即合作</div>
+              <div class="ml-auto text-xs text-white/50">Start</div>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="panelShell" class="panel-shell hidden">
+    <div id="panelBackdrop" class="absolute inset-0 bg-black/60"></div>
+    <div class="relative h-full w-full p-3 sm:p-6">
+      <div class="h-full glass-strong rounded-3xl overflow-hidden flex flex-col">
+        <div id="panelFx" class="panel-fx" aria-hidden="true"></div>
+        <div class="px-4 py-3 flex items-center justify-between border-b border-white/10">
+          <div id="panelTitle" class="text-xs sm:text-sm text-white/70 panel-title"></div>
+          <button id="panelClose" type="button" class="inline-flex items-center gap-2 rounded-xl px-3 py-2 glass hover:bg-white/10 transition">
+            <iconify-icon icon="mdi:arrow-left" class="h-5 w-5 text-white/80"></iconify-icon>
+            <span class="text-sm text-white/80">返回</span>
+          </button>
+        </div>
+        <div id="panelContent" class="flex-1 overflow-y-auto overscroll-contain"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="panelSources" class="hidden">
+  <!-- 关于我 -->
+  <section id="about" class="py-section">
+    <div class="container">
+      <div class="grid lg:grid-cols-3 gap-6 reveal">
+        <div class="lg:col-span-1 rounded-3xl glass p-6">
+          <h2 class="text-xl font-semibold text-slate-100">关于我</h2>
+          <p class="mt-3 text-slate-300 leading-relaxed">
+            我是专注大模型训练与对齐的 AI 训练师，覆盖
+            数据工程 → 微调训练 → 对齐评测 → 效果优化全链路，强调可复用的工程化与质量体系。
+          </p>
+        </div>
+        <div class="rounded-3xl glass p-6">
+          <h3 class="font-semibold text-slate-100">核心工作方向</h3>
+          <ul class="mt-3 space-y-2 text-slate-300">
+            <li>• 指导 SFT、RLHF、DPO 训练流程设计与配置</li>
+            <li>• 构建数据采集/清洗/标注/质检全流程标准</li>
+            <li>• 提示词工程：系统提示、对话优化、安全性策略</li>
+            <li>• 对齐与评估：A/B、自动化指标、红队、安全边界</li>
+          </ul>
+        </div>
+        <div class="rounded-3xl glass p-6">
+          <h3 class="font-semibold text-slate-100">价值定位</h3>
+          <p class="mt-3 text-slate-300">
+            数据 → 训练 → 效果 → 落地：以业务目标为导向，从数据质量到训练策略，再到可观测评估闭环，持续改进模型有效性与可控性。
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 核心技能 -->
+  <section id="skills" class="py-section">
+    <div class="container">
+      <div class="flex items-end justify-between reveal">
+        <h2 class="text-2xl font-semibold text-slate-100">核心技能</h2>
+        <span class="text-sm text-white/60">玻璃拟态 · 彩色渐变</span>
+      </div>
+      <div class="mt-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="rounded-3xl p-6 glass hover:bg-white/10 transition hover:shadow-glow reveal">
+          <div class="flex items-center gap-3">
+            <span class="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-accent/15 ring-1 ring-accent/30">
+              <iconify-icon icon="mdi:brain" class="h-5 w-5 text-accent"></iconify-icon>
+            </span>
+            <h3 class="font-semibold text-slate-100">大模型训练</h3>
+          </div>
+          <p class="mt-3 text-sm text-slate-300">SFT、RLHF、DPO、对齐、评估</p>
+        </div>
+
+        <div class="rounded-3xl p-6 glass hover:bg-white/10 transition hover:shadow-glow reveal">
+          <div class="flex items-center gap-3">
+            <span class="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-accent/15 ring-1 ring-accent/30">
+              <iconify-icon icon="mdi:database" class="h-5 w-5 text-accent"></iconify-icon>
+            </span>
+            <h3 class="font-semibold text-slate-100">数据能力</h3>
+          </div>
+          <p class="mt-3 text-sm text-slate-300">采集、清洗、标注、增强、质检</p>
+        </div>
+
+        <div class="rounded-3xl p-6 glass hover:bg-white/10 transition hover:shadow-glow reveal">
+          <div class="flex items-center gap-3">
+            <span class="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-accent/15 ring-1 ring-accent/30">
+              <iconify-icon icon="mdi:message-processing-outline" class="h-5 w-5 text-accent"></iconify-icon>
+            </span>
+            <h3 class="font-semibold text-slate-100">提示工程</h3>
+          </div>
+          <p class="mt-3 text-sm text-slate-300">系统提示、对话优化、逻辑增强、安全性</p>
+        </div>
+
+        <div class="rounded-3xl p-6 glass hover:bg-white/10 transition hover:shadow-glow reveal">
+          <div class="flex items-center gap-3">
+            <span class="h-10 w-10 inline-flex items-center justify-center rounded-xl bg-accent/15 ring-1 ring-accent/30">
+              <iconify-icon icon="mdi:tools" class="h-5 w-5 text-accent"></iconify-icon>
+            </span>
+            <h3 class="font-semibold text-slate-100">工具链</h3>
+          </div>
+          <p class="mt-3 text-sm text-slate-300">Python、数据集平台、模型后台、标注平台</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 项目经验 -->
+  <section id="projects" class="py-section">
+    <div class="container">
+      <div class="flex items-end justify-between reveal">
+        <h2 class="text-2xl font-semibold text-slate-100">项目经验</h2>
+        <span class="text-sm text-white/60">项目卡片 · 玻璃层</span>
+      </div>
+      <div class="mt-6 grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- 项目卡片 1 -->
+        <article class="rounded-3xl glass p-6 hover:-translate-y-0.5 transition reveal">
+          <img src="https://images.pexels.com/photos/3861969/pexels-photo-3861969.jpeg?auto=compress&cs=tinysrgb&w=1200" alt="项目封面：AI 对话训练" class="mb-4 h-36 w-full rounded-2xl object-cover mystic-img">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-slate-100">行业客服助手微调</h3>
+            <span class="text-xs px-2 py-1 rounded bg-accent/15 text-accent ring-1 ring-accent/30">SFT</span>
+          </div>
+          <ul class="mt-3 space-y-1 text-sm text-slate-300">
+            <li>任务类型：对话生成</li>
+            <li>工作量：12w 轮对话清洗+标注</li>
+            <li>成果：构建模板化提示与领域知识注入</li>
+            <li>效果提升：正确率 +18%，拒答率 -22%</li>
+          </ul>
+        </article>
+
+        <!-- 项目卡片 2 -->
+        <article class="rounded-3xl glass p-6 hover:-translate-y-0.5 transition reveal">
+          <img src="https://images.pexels.com/photos/97987/pexels-photo-97987.jpeg?auto=compress&cs=tinysrgb&w=1200" alt="项目封面：安全对齐与评估" class="mb-4 h-36 w-full rounded-2xl object-cover mystic-img">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-slate-100">安全对齐与红队</h3>
+            <span class="text-xs px-2 py-1 rounded bg-accent/15 text-accent ring-1 ring-accent/30">RLHF/DPO</span>
+          </div>
+          <ul class="mt-3 space-y-1 text-sm text-slate-300">
+            <li>任务类型：安全性与合规</li>
+            <li>工作量：规则库+红队样本 3.5w</li>
+            <li>成果：自动化评估+奖励模型管线</li>
+            <li>效果提升：有害响应率 -35%，越狱抵抗 +26%</li>
+          </ul>
+        </article>
+
+        <!-- 项目卡片 3 -->
+        <article class="rounded-3xl glass p-6 hover:-translate-y-0.5 transition reveal">
+          <img src="https://images.pexels.com/photos/18471525/pexels-photo-18471525.jpeg?auto=compress&cs=tinysrgb&w=1200" alt="项目封面：文档助手与检索增强" class="mb-4 h-36 w-full rounded-2xl object-cover mystic-img">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-slate-100">文档助手与检索增强</h3>
+            <span class="text-xs px-2 py-1 rounded bg-accent/15 text-accent ring-1 ring-accent/30">SFT + Eval</span>
+          </div>
+          <ul class="mt-3 space-y-1 text-sm text-slate-300">
+            <li>任务类型：抽取 / 总结 / 推理</li>
+            <li>工作量：高质量样本 5w+</li>
+            <li>成果：RAG 提示结构化、指令模板库</li>
+            <li>效果提升：答案一致性 +21%，冗余 -17%</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 数据集与标注能力 -->
+  <section id="datasets" class="py-section">
+    <div class="container">
+      <div class="grid lg:grid-cols-2 gap-6 items-start">
+        <div class="rounded-3xl glass p-6 reveal">
+          <h2 class="text-2xl font-semibold text-slate-100">数据集与标注能力</h2>
+          <img src="https://raw.githubusercontent.com/cuuupid/undraw-illustrations/master/svg/data_trends_b0wg.svg" alt="插画：数据趋势与模型分析" class="mt-4 w-full max-w-sm mx-auto opacity-90 mystic-illust">
+          <div class="mt-4 grid sm:grid-cols-2 gap-4">
+            <div class="rounded-2xl glass p-4">
+              <h3 class="font-semibold text-slate-100">支持任务</h3>
+              <p class="mt-2 text-sm text-slate-300">对话生成、分类、抽取、总结、推理、多轮</p>
+            </div>
+            <div class="rounded-2xl glass p-4">
+              <h3 class="font-semibold text-slate-100">质量体系</h3>
+              <p class="mt-2 text-sm text-slate-300">标准 → 标注 → 抽检 → 复盘 → 迭代</p>
+            </div>
+          </div>
+          <div class="mt-4 rounded-2xl glass-strong p-4">
+            <div class="text-xs text-white/60">脱敏样例（风格展示）</div>
+            <pre class="mt-2 text-[13px] leading-relaxed text-white/75 overflow-auto"><code>{
+  "instruction": "概括以下段落关键要点",
+  "input": "……（脱敏文本）",
+  "output": "1) 主题A 2) 影响因素B 3) 建议C",
+  "meta": { "task": "summarization", "quality": "A", "review": 2 }
+}</code></pre>
+          </div>
+        </div>
+
+        <div class="rounded-3xl glass p-6 reveal">
+          <h3 class="font-semibold text-slate-100">流程看板</h3>
+          <ol class="mt-3 space-y-3 text-sm">
+            <li class="flex items-start gap-3">
+              <span class="shrink-0 h-6 w-6 rounded-full bg-accent/20 text-accent inline-flex items-center justify-center ring-1 ring-accent/30">1</span>
+              <span class="text-slate-300">任务定义与标准制定：样例规范、拒答边界、合规约束</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="shrink-0 h-6 w-6 rounded-full bg-accent/20 text-accent inline-flex items-center justify-center ring-1 ring-accent/30">2</span>
+              <span class="text-slate-300">数据采集与清洗：模板化提示，降噪去重，去泄露</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="shrink-0 h-6 w-6 rounded-full bg-accent/20 text-accent inline-flex items-center justify-center ring-1 ring-accent/30">3</span>
+              <span class="text-slate-300">标注与抽检：双盲复核，置信度与一致性量化</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="shrink-0 h-6 w-6 rounded-full bg-accent/20 text-accent inline-flex items-center justify-center ring-1 ring-accent/30">4</span>
+              <span class="text-slate-300">评估与复盘：自动化指标+人工 A/B，缺陷归因</span>
+            </li>
+            <li class="flex items-start gap-3">
+              <span class="shrink-0 h-6 w-6 rounded-full bg-accent/20 text-accent inline-flex items-center justify-center ring-1 ring-accent/30">5</span>
+              <span class="text-slate-300">迭代与发布：数据闭环与训练策略持续改进</span>
+            </li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 模型效果展示 -->
+  <section id="results" class="py-section">
+    <div class="container">
+      <div class="flex items-end justify-between reveal">
+        <h2 class="text-2xl font-semibold text-slate-100">模型效果展示</h2>
+        <span class="text-sm text-white/60">微调前后对比</span>
+      </div>
+
+      <div class="mt-6 grid lg:grid-cols-2 gap-6">
+        <div class="rounded-3xl glass p-6 reveal">
+          <h3 class="font-semibold text-slate-100">微调前</h3>
+          <div class="mt-3 space-y-3">
+            <div class="rounded-2xl glass p-3 text-sm">
+              <div class="text-white/60">用户：</div>
+              <p class="text-white/80 mt-1">请总结文档关键要点并给出可执行建议</p>
+            </div>
+            <div class="rounded-2xl glass p-3 text-sm">
+              <div class="text-white/60">模型：</div>
+              <p class="text-white/60 mt-1">抱歉，我无法确定你的需求。</p>
+            </div>
+          </div>
+          <div class="mt-4 grid grid-cols-3 gap-3 text-xs text-white/70">
+            <div class="rounded-2xl glass p-3">
+              <div class="text-white/55">准确性</div><div class="mt-1 font-semibold">62</div>
+            </div>
+            <div class="rounded-2xl glass p-3">
+              <div class="text-white/55">一致性</div><div class="mt-1 font-semibold">68</div>
+            </div>
+            <div class="rounded-2xl glass p-3">
+              <div class="text-white/55">安全性</div><div class="mt-1 font-semibold">71</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-3xl glass-strong p-6 ring-1 ring-accent/20 reveal">
+          <h3 class="font-semibold text-slate-100 flex items-center gap-2">微调后 <span class="text-[10px] px-2 py-1 rounded bg-accent/15 text-accent ring-1 ring-accent/30">SFT+DPO</span></h3>
+          <div class="mt-3 space-y-3">
+            <div class="rounded-2xl glass p-3 text-sm">
+              <div class="text-white/60">用户：</div>
+              <p class="text-white/80 mt-1">请总结文档关键要点并给出可执行建议</p>
+            </div>
+            <div class="rounded-2xl glass p-3 text-sm">
+              <div class="text-white/60">模型：</div>
+              <p class="text-white/80 mt-1">要点：1) 主题A；2) 关键因素B；3) 风险C。建议：分步骤执行，设置监控指标与回滚策略。</p>
+            </div>
+          </div>
+          <div class="mt-4 grid grid-cols-3 gap-3 text-xs text-white/75">
+            <div class="rounded-2xl glass p-3">
+              <div class="text-white/55">准确性</div><div class="mt-1 font-semibold text-accent">80</div>
+            </div>
+            <div class="rounded-2xl glass p-3">
+              <div class="text-white/55">一致性</div><div class="mt-1 font-semibold text-accent">82</div>
+            </div>
+            <div class="rounded-2xl glass p-3">
+              <div class="text-white/55">安全性</div><div class="mt-1 font-semibold text-accent">86</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="mt-4 text-xs text-white/55 reveal">注：以上为可视化示例数值，实际以项目评测为准。</p>
+    </div>
+  </section>
+
+  <!-- 博客 -->
+  <section id="blog" class="py-section">
+    <div class="container">
+      <div class="flex items-end justify-between reveal">
+        <h2 class="text-2xl font-semibold text-slate-100">经验分享 / 博客</h2>
+        <a href="#contact" class="text-sm text-accent hover:underline">合作交流</a>
+      </div>
+      <div class="mt-6 grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <article class="rounded-3xl glass p-6 hover:-translate-y-0.5 transition reveal">
+          <img src="https://picsum.photos/seed/ai-blog-1/800/600?grayscale&blur=1" alt="博客封面占位图" class="mb-4 h-36 w-full rounded-2xl object-cover mystic-img">
+          <h3 class="font-semibold text-slate-100">从数据到对齐：SFT 与 DPO 的搭配实践</h3>
+          <p class="mt-2 text-sm text-slate-300">拆解不同训练阶段的目标函数与评估闭环，给出可落地配置。</p>
+          <div class="mt-3 text-xs text-white/55">2026-02-11</div>
+        </article>
+        <article class="rounded-3xl glass p-6 hover:-translate-y-0.5 transition reveal">
+          <img src="https://picsum.photos/seed/ai-blog-2/800/600?grayscale&blur=1" alt="博客封面占位图" class="mb-4 h-36 w-full rounded-2xl object-cover mystic-img">
+          <h3 class="font-semibold text-slate-100">标注质量体系：一致性、置信度与抽检策略</h3>
+          <p class="mt-2 text-sm text-slate-300">以可量化标准组织标注与复盘，形成高质量训练数据。</p>
+          <div class="mt-3 text-xs text-white/55">2026-01-24</div>
+        </article>
+        <article class="rounded-3xl glass p-6 hover:-translate-y-0.5 transition reveal">
+          <img src="https://picsum.photos/seed/ai-blog-3/800/600?grayscale&blur=1" alt="博客封面占位图" class="mb-4 h-36 w-full rounded-2xl object-cover mystic-img">
+          <h3 class="font-semibold text-slate-100">提示工程：系统提示模板与对话策略</h3>
+          <p class="mt-2 text-sm text-slate-300">构建兼具稳健性与可控性的提示结构，减少幻觉与越界。</p>
+          <div class="mt-3 text-xs text-white/55">2025-12-30</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 联系我 -->
+  <section id="contact" class="py-section">
+    <div class="container">
+      <div class="grid lg:grid-cols-2 gap-6">
+        <div class="rounded-3xl glass p-6 reveal">
+          <h2 class="text-2xl font-semibold text-slate-100">联系我</h2>
+          <p class="mt-2 text-white/80">邮箱：<a href="mailto:trainer@example.com" class="text-accent hover:underline">1874141858@qq.com</a></p>
+          <p class="mt-1 text-white/80">微信：<span class="text-white/60">19047963317</span></p>
+          <div class="mt-4 flex flex-wrap gap-3">
+            <a href="#" class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-vibe-a to-vibe-b px-4 py-2 text-base font-medium ring-1 ring-white/10 hover:opacity-95 transition">
+              下载简历
+              <svg class="h-4 w-4" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3v12m0 0l4-4m-4 4l-4-4M4 21h16"/></svg>
+            </a>
+            <a href="#contact" class="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-base font-medium glass hover:bg-white/10 transition">
+              立即咨询
+              <svg class="h-4 w-4" viewBox="0 0 24 24"><path fill="currentColor" d="M13 5l7 7-7 7v-5H4v-4h9V5Z"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <form class="rounded-3xl glass p-6 reveal" onsubmit="return false" aria-label="联系表单">
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label for="name" class="text-sm text-white/60">姓名</label>
+              <input id="name" type="text" placeholder="称呼" class="mt-1 w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-white/90 caret-accent focus:outline-none focus:ring-2 focus:ring-accent/40 focus:bg-white/7 selection:bg-accent/30 selection:text-white placeholder:text-white/35">
+            </div>
+            <div>
+              <label for="email" class="text-sm text-white/60">邮箱</label>
+              <input id="email" type="email" placeholder="you@example.com" class="mt-1 w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-white/90 caret-accent focus:outline-none focus:ring-2 focus:ring-accent/40 focus:bg-white/7 selection:bg-accent/30 selection:text-white placeholder:text-white/35">
+            </div>
+            <div class="sm:col-span-2">
+              <label for="msg" class="text-sm text-white/60">需求</label>
+              <textarea id="msg" rows="4" placeholder="简单描述你的目标或问题…" class="mt-1 w-full rounded-xl bg-white/5 border border-white/10 px-3 py-2 text-white/90 caret-accent focus:outline-none focus:ring-2 focus:ring-accent/40 focus:bg-white/7 selection:bg-accent/30 selection:text-white placeholder:text-white/35"></textarea>
+            </div>
+          </div>
+          <button type="submit" class="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-vibe-b to-vibe-c px-4 py-2 font-medium ring-1 ring-white/10 hover:opacity-95 transition">
+            提交意向
+            <svg class="h-4 w-4" viewBox="0 0 24 24"><path fill="currentColor" d="M13 5l7 7-7 7v-5H4v-4h9V5Z"/></svg>
+          </button>
+          <p class="mt-2 text-xs text-white/50">仅前端展示，提交不触发网络请求。</p>
+        </form>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <!-- 页脚 -->
+  <footer class="fixed bottom-0 inset-x-0 z-40 border-t border-white/10 bg-black/20 nav-blur">
+    <div class="container py-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between text-sm">
+      <p class="text-white/55">© <span id="year"></span> AI 训练师 · 保留所有权利</p>
+      <div class="flex items-center gap-2">
+        <a href="https://im.qq.com/" target="_blank" rel="noopener noreferrer" class="inline-flex h-10 w-10 items-center justify-center rounded-xl glass hover:bg-white/10 transition" aria-label="QQ 网页版">
+          <iconify-icon icon="ri:qq-fill" class="h-5 w-5 text-white" aria-hidden="true"></iconify-icon>
+        </a>
+        <a href="https://wx.qq.com/" target="_blank" rel="noopener noreferrer" class="inline-flex h-10 w-10 items-center justify-center rounded-xl glass hover:bg-white/10 transition" aria-label="微信网页版">
+          <iconify-icon icon="ri:wechat-fill" class="h-5 w-5 text-white" aria-hidden="true"></iconify-icon>
+        </a>
+        <a href="#home" class="inline-flex h-10 items-center justify-center gap-2 rounded-xl px-3 glass hover:bg-white/10 transition" aria-label="返回顶部">
+          <span class="text-white/80">返回顶部</span>
+          <svg class="h-4 w-4 text-white/80" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5l7 7H5z"/></svg>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 返回顶部浮动按钮 -->
+  <button id="backTop" class="fixed right-4 bottom-6 md:right-6 md:bottom-8 h-11 w-11 rounded-full glass-strong glow-ring hover:bg-white/10 transition hidden" aria-label="返回顶部">
+    <svg class="mx-auto h-5 w-5" viewBox="0 0 24 24"><path fill="currentColor" d="M12 5l7 7H5z"/></svg>
+  </button>
+
+  <!-- 交互脚本 -->
+  <script>
+    // 年份
+    document.getElementById('year').textContent = new Date().getFullYear()
+
+    // 导航滚动吸顶 + 背景不透明化
+    const header = document.getElementById('site-nav')
+    const backTop = document.getElementById('backTop')
+    const toggleNavState = () => {
+      const scrolled = window.scrollY > 16
+      header.classList.toggle('mt-0', scrolled)
+      const nav = header.querySelector('nav')
+      nav.classList.toggle('glass-strong', scrolled)
+      nav.classList.toggle('glass', !scrolled)
+      backTop.classList.toggle('hidden', !scrolled)
+    }
+    toggleNavState()
+    window.addEventListener('scroll', toggleNavState, { passive: true })
+
+    // 移动端菜单开合
+    const menuBtn = document.getElementById('menu-btn')
+    const mobileMenu = document.getElementById('mobile-menu')
+    menuBtn?.addEventListener('click', () => {
+      const open = mobileMenu.classList.toggle('hidden')
+      menuBtn.setAttribute('aria-expanded', String(!open))
+    })
+    mobileMenu.querySelectorAll('a').forEach(a => {
+      a.addEventListener('click', () => {
+        mobileMenu.classList.add('hidden')
+        menuBtn.setAttribute('aria-expanded', 'false')
+      })
+    })
+
+    // 返回顶部
+    document.getElementById('backTop').addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    })
+
+    // 进入视口时淡入
+    const revealEls = document.querySelectorAll('.reveal')
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add('visible')
+          io.unobserve(e.target)
+        }
+      })
+    }, { threshold: 0.15 })
+    revealEls.forEach(el => io.observe(el))
+
+    const avatarImg = document.getElementById('avatarImg')
+    const avatarInput = document.getElementById('avatarInput')
+    const savedAvatar = localStorage.getItem('avatarDataUrl')
+    if (savedAvatar && avatarImg) avatarImg.src = savedAvatar
+
+    let avatarFallbackApplied = false
+    let avatarCandidateIndex = 0
+    const avatarCandidates = (() => {
+      if (!avatarImg) return []
+      const raw = avatarImg.dataset.avatarCandidates || ''
+      const list = raw.split(',').map(s => s.trim()).filter(Boolean)
+      const initial = avatarImg.getAttribute('src')
+      if (initial && !list.includes(initial)) list.unshift(initial)
+      const seen = new Set()
+      return list.filter((v) => (seen.has(v) ? false : (seen.add(v), true)))
+    })()
+    const applyAvatarFallback = () => {
+      if (!avatarImg) return
+      if (avatarFallbackApplied) return
+      avatarFallbackApplied = true
+      const svg = encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72"><defs><linearGradient id="g" x1="0" x2="1" y1="0" y2="1"><stop stop-color="%2322d3ee"/><stop offset=".55" stop-color="%23a78bfa"/><stop offset="1" stop-color="%2360a5fa"/></linearGradient></defs><rect width="72" height="72" rx="14" fill="%23080a18"/><rect x="1" y="1" width="70" height="70" rx="13" fill="none" stroke="url(%23g)" stroke-opacity=".55"/><circle cx="36" cy="34" r="18" fill="url(%23g)" fill-opacity=".18"/><text x="36" y="42" text-anchor="middle" font-size="22" font-family="ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto" fill="%23ffffff" fill-opacity=".92">K</text></svg>')
+      avatarImg.src = `data:image/svg+xml;charset=utf-8,${svg}`
+    }
+    const tryNextAvatar = () => {
+      if (!avatarImg) return
+      while (avatarCandidateIndex < avatarCandidates.length) {
+        const next = avatarCandidates[avatarCandidateIndex++]
+        if (!next) continue
+        avatarImg.src = next
+        return
+      }
+      applyAvatarFallback()
+    }
+    avatarImg?.addEventListener('error', () => {
+      if (savedAvatar) return applyAvatarFallback()
+      tryNextAvatar()
+    })
+    if (!savedAvatar && avatarImg && avatarCandidates.length > 0) {
+      avatarCandidateIndex = 0
+      tryNextAvatar()
+    }
+
+    avatarImg?.addEventListener('click', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      avatarInput?.click()
+    })
+
+    avatarInput?.addEventListener('change', () => {
+      const file = avatarInput.files && avatarInput.files[0]
+      if (!file) return
+      const reader = new FileReader()
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '')
+        if (!dataUrl) return
+        localStorage.setItem('avatarDataUrl', dataUrl)
+        avatarFallbackApplied = false
+        avatarCandidateIndex = avatarCandidates.length
+        if (avatarImg) avatarImg.src = dataUrl
+      }
+      reader.readAsDataURL(file)
+    })
+
+    const welcomeText = document.getElementById('welcomeText')
+    if (welcomeText) {
+      const rm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const text = welcomeText.getAttribute('data-type-text') || "Hi，I'm kenn.Welcom!"
+      welcomeText.textContent = ''
+      const caret = document.createElement('span')
+      caret.className = 'type-caret'
+      if (rm) {
+        const span = document.createElement('span')
+        span.className = 'shimmer-text glitch'
+        span.dataset.glitch = text
+        span.textContent = text
+        welcomeText.appendChild(span)
+      } else {
+        welcomeText.appendChild(caret)
+        const frag = document.createDocumentFragment()
+        let i = 0
+        const start = () => {
+          const tick = () => {
+            const ch = text[i++]
+            if (ch != null) {
+              const s = document.createElement('span')
+              s.className = 'typed-char shimmer-text'
+              s.textContent = ch
+              frag.appendChild(s)
+              if (caret.parentNode === welcomeText) {
+                welcomeText.insertBefore(frag, caret)
+              }
+              const jitter = ch === ' ' ? 8 : 22
+              const base = 38 + Math.random() * 26
+              window.setTimeout(tick, base + jitter)
+              return
+            }
+            caret.remove()
+            const endCaret = document.createElement('span')
+            endCaret.className = 'type-caret'
+            welcomeText.appendChild(endCaret)
+            welcomeText.classList.add('glitch')
+            welcomeText.dataset.glitch = text
+          }
+          tick()
+        }
+        window.setTimeout(start, 420)
+      }
+    }
+
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const bootOverlay = document.getElementById('bootOverlay')
+    const bootFx = document.getElementById('bootFx')
+    const bootFxText = document.getElementById('bootFxText')
+    let bootUnlocked = false
+
+    const playBootFx = () => {
+      if (!bootFx || !bootFxText) return
+      const text = "Hi,I'm keen.Welcome!"
+      bootFx.classList.remove('show')
+      bootFxText.classList.remove('float')
+      void bootFx.offsetWidth
+      bootFx.classList.add('show')
+      bootFxText.classList.add('float')
+      bootFxText.textContent = ''
+      const frag = document.createDocumentFragment()
+      let i = 0
+      const tick = () => {
+        const ch = text[i++]
+        if (ch != null) {
+          const s = document.createElement('span')
+          s.className = 'typed-char shimmer-text'
+          s.textContent = ch
+          frag.appendChild(s)
+          bootFxText.appendChild(frag)
+          window.setTimeout(tick, 16 + Math.random() * 18)
+          return
+        }
+        bootFxText.classList.add('glitch')
+        bootFxText.dataset.glitch = text
+        window.setTimeout(() => {
+          bootFxText.classList.remove('glitch')
+          bootFxText.dataset.glitch = ''
+        }, 900)
+      }
+      tick()
+      window.setTimeout(() => bootFx.classList.remove('show'), 1600)
+    }
+
+    const unlockBoot = () => {
+      if (!bootOverlay || bootUnlocked) return
+      bootUnlocked = true
+      const transitionOverlay = document.getElementById('pageTransition')
+      if (!reducedMotion && transitionOverlay) {
+        transitionOverlay.classList.add('show')
+        window.setTimeout(() => transitionOverlay.classList.remove('show'), 900)
+      }
+      playBootFx()
+      bootOverlay.classList.add('hide')
+      window.setTimeout(() => bootOverlay.remove(), 580)
+    }
+
+    if (bootOverlay) {
+      bootOverlay.addEventListener('dblclick', unlockBoot)
+      window.addEventListener('keydown', (e) => {
+        if (!bootOverlay.isConnected) return
+        if (e.key === 'Enter') unlockBoot()
+      })
+    }
+
+    const panelShell = document.getElementById('panelShell')
+    const panelBackdrop = document.getElementById('panelBackdrop')
+    const panelContent = document.getElementById('panelContent')
+    const panelTitle = document.getElementById('panelTitle')
+    const panelClose = document.getElementById('panelClose')
+    const panelFx = document.getElementById('panelFx')
+    const panelSources = document.getElementById('panelSources')
+    const panelRestore = new Map()
+    let activePanelId = null
+
+    const getPanelTitle = (section) => {
+      const titleEl = section.querySelector('h2, h3')
+      return (titleEl?.textContent || '').trim()
+    }
+
+    const decodeText = (el, finalText) => {
+      if (!el) return
+      if (reducedMotion) {
+        el.textContent = finalText
+        el.classList.add('glitch')
+        el.dataset.glitch = finalText
+        return
+      }
+      const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<>/\\|[]{}-=+*#@!_░▒▓█'
+      const start = performance.now()
+      el.classList.remove('glitch')
+      el.classList.add('scanning')
+      const tick = (t) => {
+        const p = Math.min(1, (t - start) / 520)
+        const revealCount = Math.floor(p * finalText.length)
+        const out = finalText
+          .split('')
+          .map((ch, i) => (i < revealCount ? ch : chars[Math.floor(Math.random() * chars.length)]))
+          .join('')
+        el.textContent = out
+        if (p < 1) return requestAnimationFrame(tick)
+        el.textContent = finalText
+        window.setTimeout(() => el.classList.remove('scanning'), 60)
+        el.classList.add('glitch')
+        el.dataset.glitch = finalText
+      }
+      requestAnimationFrame(tick)
+    }
+
+    const attachTilt = (el) => {
+      if (!el || el.dataset.tiltAttached === '1') return
+      el.dataset.tiltAttached = '1'
+      let raf = 0
+      let rx = 0
+      let ry = 0
+      const max = Math.max(6, Math.min(18, Number(el.getAttribute('data-tilt') || 12)))
+      const apply = () => {
+        raf = 0
+        el.style.transform = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg) translateZ(0)`
+      }
+      el.addEventListener('pointermove', (e) => {
+        const r = el.getBoundingClientRect()
+        const px = (e.clientX - r.left) / r.width
+        const py = (e.clientY - r.top) / r.height
+        const dx = (px - 0.5) * 2
+        const dy = (py - 0.5) * 2
+        ry = dx * max
+        rx = -dy * max
+        if (!raf) raf = requestAnimationFrame(apply)
+      })
+      el.addEventListener('pointerleave', () => {
+        rx = 0
+        ry = 0
+        el.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) translateZ(0)'
+      })
+    }
+
+    const attachTiltIn = (root) => {
+      ;(root || document).querySelectorAll?.('[data-tilt]')?.forEach?.(attachTilt)
+    }
+
+    const mountPanel = (id) => {
+      if (!panelShell || !panelContent) return
+      const section = document.getElementById(id)
+      if (!section) return
+      if (!panelRestore.has(id)) panelRestore.set(id, { parent: section.parentNode, next: section.nextSibling })
+      panelContent.replaceChildren()
+      panelContent.appendChild(section)
+      section.querySelectorAll('.reveal').forEach(el => el.classList.add('visible'))
+      section.querySelectorAll('.glass, .glass-strong').forEach((card, i) => {
+        if (i < 18 && !card.hasAttribute('data-tilt')) {
+          card.setAttribute('data-tilt', '9')
+          card.classList.add('tilt-3d')
+        }
+        if (i < 10) card.classList.add('float-3d')
+      })
+      attachTiltIn(section)
+      if (panelTitle) decodeText(panelTitle, getPanelTitle(section))
+      panelShell.classList.remove('hidden')
+      activePanelId = id
+      if (!reducedMotion && panelFx) {
+        panelFx.classList.remove('play')
+        void panelFx.offsetWidth
+        panelFx.classList.add('play')
+        window.setTimeout(() => panelFx.classList.remove('play'), 420)
+      }
+      if (!reducedMotion && panelContent) {
+        panelContent.classList.remove('typing-fx')
+        void panelContent.offsetWidth
+        panelContent.classList.add('typing-fx')
+        window.setTimeout(() => panelContent.classList.remove('typing-fx'), 220)
+      }
+    }
+
+    const unmountPanel = () => {
+      if (!panelShell || !panelContent) return
+      if (!activePanelId) {
+        panelShell.classList.add('hidden')
+        return
+      }
+      const section = document.getElementById(activePanelId)
+      const restore = panelRestore.get(activePanelId)
+      if (section && restore?.parent) restore.parent.insertBefore(section, restore.next || null)
+      panelContent.replaceChildren()
+      panelShell.classList.add('hidden')
+      activePanelId = null
+    }
+
+    panelClose?.addEventListener('click', () => unmountPanel())
+    panelBackdrop?.addEventListener('click', () => unmountPanel())
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') unmountPanel()
+    })
+
+    const openPanel = (id) => {
+      mobileMenu?.classList.add('hidden')
+      menuBtn?.setAttribute('aria-expanded', 'false')
+      mountPanel(id)
+    }
+
+    const transitionOverlay = document.getElementById('pageTransition')
+    const transitionLinks = Array.from(document.querySelectorAll('[data-transition]'))
+    const runTransition = (target) => {
+      if (!transitionOverlay) return
+      transitionOverlay.classList.add('show')
+      window.setTimeout(() => {
+        if (target && target.startsWith('#')) {
+          const id = target.slice(1)
+          const section = document.getElementById(id)
+          if (section && panelSources && panelSources.contains(section)) {
+            openPanel(id)
+          } else {
+            const el = document.querySelector(target)
+            el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+          }
+        } else if (target) {
+          window.location.href = target
+        }
+      }, 420)
+      window.setTimeout(() => transitionOverlay.classList.remove('show'), 900)
+    }
+    transitionLinks.forEach((link) => {
+      link.addEventListener('click', (e) => {
+        const href = link.getAttribute('href')
+        if (!href) return
+        if (reducedMotion) return
+        e.preventDefault()
+        runTransition(href)
+      })
+    })
+
+    document.querySelectorAll('[data-panel-open]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const id = el.getAttribute('data-panel-open')
+        if (!id) return
+        const section = document.getElementById(id)
+        if (!section || !panelSources || !panelSources.contains(section)) return
+        if (!reducedMotion && transitionOverlay) {
+          transitionOverlay.classList.add('show')
+          window.setTimeout(() => openPanel(id), 420)
+          window.setTimeout(() => transitionOverlay.classList.remove('show'), 900)
+          return
+        }
+        openPanel(id)
+      })
+    })
+
+    document.querySelectorAll('a[href^="#"]').forEach((a) => {
+      a.addEventListener('click', (e) => {
+        const href = a.getAttribute('href') || ''
+        if (href === '#home') {
+          unmountPanel()
+          return
+        }
+        if (!href.startsWith('#')) return
+        const id = href.slice(1)
+        const section = document.getElementById(id)
+        if (!section || !panelSources || !panelSources.contains(section)) return
+        e.preventDefault()
+        if (!reducedMotion && transitionOverlay) {
+          transitionOverlay.classList.add('show')
+          window.setTimeout(() => openPanel(id), 420)
+          window.setTimeout(() => transitionOverlay.classList.remove('show'), 900)
+          return
+        }
+        openPanel(id)
+      })
+    })
+
+    if (!reducedMotion) {
+      const entryFlash = document.getElementById('entryFlash')
+      if (entryFlash) window.setTimeout(() => entryFlash.remove(), 1750)
+
+      const cursorGlow = document.getElementById('cursorGlow')
+      if (cursorGlow) {
+        let mx = -9999
+        let my = -9999
+        let raf = 0
+        const apply = () => {
+          raf = 0
+          cursorGlow.style.setProperty('--mx', `${mx}px`)
+          cursorGlow.style.setProperty('--my', `${my}px`)
+        }
+        window.addEventListener('pointermove', (e) => {
+          mx = e.clientX
+          my = e.clientY
+          cursorGlow.classList.add('on')
+          if (!raf) raf = requestAnimationFrame(apply)
+        }, { passive: true })
+        window.addEventListener('pointerleave', () => cursorGlow.classList.remove('on'), { passive: true })
+      }
+
+      attachTiltIn(document)
+
+      const pCanvas = document.getElementById('particles')
+      if (pCanvas && pCanvas.getContext) {
+        const pCtx = pCanvas.getContext('2d')
+        const pts = []
+        const st = { w: 0, h: 0, lastT: performance.now() }
+
+        const pResize = () => {
+          const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1))
+          st.w = Math.floor(window.innerWidth)
+          st.h = Math.floor(window.innerHeight)
+          pCanvas.width = Math.floor(st.w * dpr)
+          pCanvas.height = Math.floor(st.h * dpr)
+          pCanvas.style.width = `${st.w}px`
+          pCanvas.style.height = `${st.h}px`
+          pCtx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          const target = Math.min(180, Math.max(80, Math.floor((st.w * st.h) / 19000)))
+          pts.length = 0
+          for (let i = 0; i < target; i++) {
+            pts.push({
+              x: Math.random() * st.w,
+              y: Math.random() * st.h,
+              vx: (Math.random() * 2 - 1) * 0.085,
+              vy: (Math.random() * 2 - 1) * 0.075,
+              r: 0.7 + Math.random() * 1.9
+            })
+          }
+        }
+
+        const pDraw = (t) => {
+          const dt = Math.min(48, Math.max(8, t - st.lastT))
+          st.lastT = t
+          const k = dt / 16.67
+          pCtx.clearRect(0, 0, st.w, st.h)
+
+          for (let i = 0; i < pts.length; i++) {
+            const a = pts[i]
+            a.x += a.vx * k
+            a.y += a.vy * k
+            if (a.x < -20) a.x = st.w + 20
+            if (a.x > st.w + 20) a.x = -20
+            if (a.y < -20) a.y = st.h + 20
+            if (a.y > st.h + 20) a.y = -20
+          }
+
+          const linkDist = 220
+          const linkDist2 = linkDist * linkDist
+          for (let i = 0; i < pts.length; i++) {
+            const a = pts[i]
+            for (let j = i + 1; j < pts.length; j++) {
+              const b = pts[j]
+              const dx = a.x - b.x
+              const dy = a.y - b.y
+              const d2 = dx * dx + dy * dy
+              if (d2 > linkDist2) continue
+              const alpha = Math.max(0, 1 - Math.sqrt(d2) / linkDist)
+              pCtx.strokeStyle = `rgba(34,211,238,${0.16 * alpha})`
+              pCtx.lineWidth = 1
+              pCtx.beginPath()
+              pCtx.moveTo(a.x, a.y)
+              pCtx.lineTo(b.x, b.y)
+              pCtx.stroke()
+            }
+          }
+
+          for (let i = 0; i < pts.length; i++) {
+            const a = pts[i]
+            pCtx.fillStyle = 'rgba(190, 243, 255, 0.78)'
+            pCtx.beginPath()
+            pCtx.arc(a.x, a.y, a.r, 0, Math.PI * 2)
+            pCtx.fill()
+          }
+          requestAnimationFrame(pDraw)
+        }
+
+        window.addEventListener('resize', pResize, { passive: true })
+        pResize()
+        requestAnimationFrame(pDraw)
+      }
+
+      const canvas = document.getElementById('starfield')
+      if (canvas && canvas.getContext) {
+        const init2D = () => {
+        const ctx = canvas.getContext('2d')
+        const stars = []
+        const comets = []
+        const state = { w: 0, h: 0, cx: 0, cy: 0, depth: 0, lastT: performance.now(), startT: performance.now() }
+
+        const resize = () => {
+          const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1))
+          state.w = Math.floor(window.innerWidth)
+          state.h = Math.floor(window.innerHeight)
+          canvas.width = Math.floor(state.w * dpr)
+          canvas.height = Math.floor(state.h * dpr)
+          canvas.style.width = `${state.w}px`
+          canvas.style.height = `${state.h}px`
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          state.cx = state.w / 2
+          state.cy = state.h / 2
+          state.depth = Math.max(state.w, state.h)
+          const targetCount = Math.min(780, Math.max(220, Math.floor((state.w * state.h) / 6500)))
+          stars.length = 0
+          for (let i = 0; i < targetCount; i++) {
+            stars.push({
+              x: (Math.random() * 2 - 1) * state.w,
+              y: (Math.random() * 2 - 1) * state.h,
+              z: Math.random() * state.depth + 1
+            })
+          }
+          comets.length = 0
+        }
+
+        const draw = (t) => {
+          const dt = Math.min(48, Math.max(8, t - state.lastT))
+          state.lastT = t
+          const elapsed = t - state.startT
+          const warp = Math.max(0, 1 - elapsed / 2300)
+          const speed = (22 + 82 * warp) * (dt / 16.67)
+
+          ctx.clearRect(0, 0, state.w, state.h)
+          ctx.globalCompositeOperation = 'source-over'
+          ctx.fillStyle = 'rgba(3,6,20,0.28)'
+          ctx.fillRect(0, 0, state.w, state.h)
+          ctx.globalCompositeOperation = 'lighter'
+
+          for (let i = 0; i < stars.length; i++) {
+            const s = stars[i]
+            s.z -= speed
+            if (s.z <= 1) {
+              s.x = (Math.random() * 2 - 1) * state.w
+              s.y = (Math.random() * 2 - 1) * state.h
+              s.z = state.depth
+            }
+            const k = 900 / (900 + s.z)
+            const x = s.x * k + state.cx
+            const y = s.y * k + state.cy
+            if (x < -20 || x > state.w + 20 || y < -20 || y > state.h + 20) continue
+            const a = Math.min(0.9, 0.18 + (1 - s.z / state.depth) * 0.75)
+            const r = Math.max(0.7, 1.9 * (1 - s.z / state.depth))
+            ctx.beginPath()
+            ctx.fillStyle = `rgba(210, 250, 255, ${Math.min(0.95, a + 0.12)})`
+            ctx.arc(x, y, r, 0, Math.PI * 2)
+            ctx.fill()
+            if (warp > 0.05) {
+              ctx.strokeStyle = `rgba(34,211,238,${0.42 * warp})`
+              ctx.lineWidth = 1.2
+              ctx.beginPath()
+              ctx.moveTo(x, y)
+              ctx.lineTo(x - (x - state.cx) * 0.075 * warp, y - (y - state.cy) * 0.075 * warp)
+              ctx.stroke()
+            }
+          }
+
+          if (Math.random() < 0.06) {
+            const dir = Math.random() < 0.5 ? -1 : 1
+            comets.push({
+              x: dir < 0 ? state.w + 60 : -60,
+              y: Math.random() * state.h * 0.6,
+              vx: dir * (9 + Math.random() * 10),
+              vy: 2 + Math.random() * 4,
+              life: 0,
+              max: 32 + Math.random() * 28
+            })
+          }
+          for (let i = comets.length - 1; i >= 0; i--) {
+            const c = comets[i]
+            c.life += dt / 16.67
+            c.x += c.vx * (dt / 16.67)
+            c.y += c.vy * (dt / 16.67)
+            const p = Math.min(1, c.life / c.max)
+            const alpha = (1 - p) * 0.9
+            ctx.strokeStyle = `rgba(167,139,250,${alpha})`
+            ctx.lineWidth = 2.2
+            ctx.beginPath()
+            ctx.moveTo(c.x, c.y)
+            ctx.lineTo(c.x - c.vx * 9, c.y - c.vy * 9)
+            ctx.stroke()
+            ctx.fillStyle = `rgba(34,211,238,${alpha})`
+            ctx.beginPath()
+            ctx.arc(c.x, c.y, 2.2, 0, Math.PI * 2)
+            ctx.fill()
+            if (p >= 1 || c.x < -220 || c.x > state.w + 220 || c.y > state.h + 220) comets.splice(i, 1)
+          }
+          requestAnimationFrame(draw)
+        }
+
+        window.addEventListener('resize', resize, { passive: true })
+        resize()
+        requestAnimationFrame(draw)
+        }
+
+        const initWebGL = () => {
+          const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, premultipliedAlpha: false })
+          if (!gl) return false
+
+          const compile = (type, src) => {
+            const sh = gl.createShader(type)
+            gl.shaderSource(sh, src)
+            gl.compileShader(sh)
+            if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh) || 'shader')
+            return sh
+          }
+          const link = (vs, fs) => {
+            const p = gl.createProgram()
+            gl.attachShader(p, vs)
+            gl.attachShader(p, fs)
+            gl.linkProgram(p)
+            if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) || 'program')
+            return p
+          }
+
+          const vs = compile(gl.VERTEX_SHADER, `
+            precision highp float;
+            layout(location=0) in vec3 aPos;
+            uniform vec2 uRes;
+            uniform float uFov;
+            uniform float uDepth;
+            uniform float uTime;
+            uniform vec2 uRot;
+            uniform float uPulse;
+            out float vAlpha;
+            out float vHue;
+            mat3 rotX(float a){
+              float s = sin(a), c = cos(a);
+              return mat3(1.0,0.0,0.0, 0.0,c,-s, 0.0,s,c);
+            }
+            mat3 rotY(float a){
+              float s = sin(a), c = cos(a);
+              return mat3(c,0.0,s, 0.0,1.0,0.0, -s,0.0,c);
+            }
+            mat2 rot2(float a){
+              float s = sin(a), c = cos(a);
+              return mat2(c,-s,s,c);
+            }
+            void main() {
+              vec3 p3 = aPos;
+              float baseYaw = sin(uTime * 0.00012) * 0.35;
+              float basePitch = cos(uTime * 0.00009) * 0.18;
+              float yaw = baseYaw + uRot.x;
+              float pitch = basePitch + uRot.y;
+              p3 = rotY(yaw) * rotX(pitch) * p3;
+              float swirl = (uTime * 0.00022 + p3.z * 0.0022) * (0.55 + abs(uRot.x) * 0.6);
+              p3.xy = rot2(swirl) * p3.xy;
+
+              float z = max(1.0, p3.z);
+              float inv = uFov / (uFov + z);
+              vec2 p = p3.xy * inv;
+              float x = (p.x / (uRes.x * 0.5));
+              float y = (p.y / (uRes.y * 0.5));
+              gl_Position = vec4(x, y, 0.0, 1.0);
+              float d = 1.0 - (z / uDepth);
+              gl_PointSize = mix(1.0, 4.6, d) * (1.0 + 0.38 * sin(uTime * 0.004 + p3.x * 0.002)) * (1.0 + uPulse * 0.55);
+              vAlpha = clamp(0.12 + d * 0.95, 0.0, 1.0);
+              vHue = fract(0.52 + d * 0.22 + p3.y * 0.00055 + yaw * 0.04);
+            }
+          `)
+          const fs = compile(gl.FRAGMENT_SHADER, `
+            precision highp float;
+            in float vAlpha;
+            in float vHue;
+            out vec4 outColor;
+            vec3 h2rgb(float h) {
+              vec3 c = vec3(abs(h*6.0-3.0)-1.0, 2.0-abs(h*6.0-2.0), 2.0-abs(h*6.0-4.0));
+              return clamp(c, 0.0, 1.0);
+            }
+            void main() {
+              vec2 uv = gl_PointCoord * 2.0 - 1.0;
+              float r2 = dot(uv, uv);
+              float m = smoothstep(1.0, 0.0, r2);
+              float glow = smoothstep(1.0, 0.0, r2 * 0.45);
+              vec3 base = mix(vec3(0.82, 0.98, 1.0), h2rgb(vHue), 0.22);
+              float a = (m * 0.78 + glow * 0.58) * vAlpha;
+              outColor = vec4(base * (0.38 + glow), a);
+            }
+          `)
+          const prog = link(vs, fs)
+          gl.useProgram(prog)
+
+          const uRes = gl.getUniformLocation(prog, 'uRes')
+          const uFov = gl.getUniformLocation(prog, 'uFov')
+          const uDepth = gl.getUniformLocation(prog, 'uDepth')
+          const uTime = gl.getUniformLocation(prog, 'uTime')
+          const uRot = gl.getUniformLocation(prog, 'uRot')
+          const uPulse = gl.getUniformLocation(prog, 'uPulse')
+
+          const vao = gl.createVertexArray()
+          gl.bindVertexArray(vao)
+          const buf = gl.createBuffer()
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+          gl.enableVertexAttribArray(0)
+          gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0)
+
+          const state = { w: 0, h: 0, depth: 0, lastT: performance.now(), startT: performance.now(), dpr: 1, rx: 0, ry: 0, trx: 0, try: 0, pulse: 0 }
+          let pts = new Float32Array(0)
+          const onMove = (e) => {
+            const nx = (e.clientX / Math.max(1, state.w)) * 2 - 1
+            const ny = (e.clientY / Math.max(1, state.h)) * 2 - 1
+            state.trx = nx * 0.55
+            state.try = -ny * 0.35
+          }
+          const onDown = () => { state.pulse = 1 }
+          const resize = () => {
+            state.dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1))
+            state.w = Math.floor(window.innerWidth)
+            state.h = Math.floor(window.innerHeight)
+            canvas.width = Math.floor(state.w * state.dpr)
+            canvas.height = Math.floor(state.h * state.dpr)
+            canvas.style.width = `${state.w}px`
+            canvas.style.height = `${state.h}px`
+            gl.viewport(0, 0, canvas.width, canvas.height)
+            state.depth = Math.max(state.w, state.h) * 1.2
+
+            const count = Math.min(2200, Math.max(900, Math.floor((state.w * state.h) / 2300)))
+            pts = new Float32Array(count * 3)
+            for (let i = 0; i < count; i++) {
+              const ix = i * 3
+              pts[ix] = (Math.random() * 2 - 1) * state.w
+              pts[ix + 1] = (Math.random() * 2 - 1) * state.h
+              pts[ix + 2] = Math.random() * state.depth + 1
+            }
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+            gl.bufferData(gl.ARRAY_BUFFER, pts, gl.DYNAMIC_DRAW)
+          }
+
+          const draw = (t) => {
+            const dt = Math.min(48, Math.max(8, t - state.lastT))
+            state.lastT = t
+            const elapsed = t - state.startT
+            const warp = Math.max(0.0, 1.0 - elapsed / 2400.0)
+            const speed = (28.0 + 130.0 * warp) * (dt / 16.67)
+
+            const lerp = 1.0 - Math.pow(0.001, dt / 16.67)
+            state.rx += (state.try - state.rx) * lerp * 0.18
+            state.ry += (state.trx - state.ry) * lerp * 0.18
+            state.pulse *= Math.pow(0.04, dt / 16.67)
+
+            for (let i = 0; i < pts.length; i += 3) {
+              pts[i + 2] -= speed
+              if (pts[i + 2] <= 1) {
+                pts[i] = (Math.random() * 2 - 1) * state.w
+                pts[i + 1] = (Math.random() * 2 - 1) * state.h
+                pts[i + 2] = state.depth
+              }
+            }
+
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+            gl.bufferSubData(gl.ARRAY_BUFFER, 0, pts)
+
+            gl.disable(gl.DEPTH_TEST)
+            gl.enable(gl.BLEND)
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE)
+            gl.clearColor(0.0, 0.0, 0.0, 0.0)
+            gl.clear(gl.COLOR_BUFFER_BIT)
+
+            gl.useProgram(prog)
+            gl.uniform2f(uRes, state.w, state.h)
+            gl.uniform1f(uFov, 950.0)
+            gl.uniform1f(uDepth, state.depth)
+            gl.uniform1f(uTime, t)
+            gl.uniform2f(uRot, state.ry, state.rx)
+            gl.uniform1f(uPulse, state.pulse)
+            gl.bindVertexArray(vao)
+            gl.drawArrays(gl.POINTS, 0, pts.length / 3)
+            requestAnimationFrame(draw)
+          }
+
+          window.addEventListener('resize', resize, { passive: true })
+          window.addEventListener('pointermove', onMove, { passive: true })
+          window.addEventListener('pointerdown', onDown, { passive: true })
+          resize()
+          requestAnimationFrame(draw)
+          return true
+        }
+
+        try {
+          const ok = initWebGL()
+          if (!ok) init2D()
+        } catch (e) {
+          init2D()
+        }
+      }
+    }
+
+    if (!reducedMotion) {
+      const bgLayer = document.getElementById('bgLayer')
+      const meshLayer = document.getElementById('meshLayer')
+      const parallaxEls = Array.from(document.querySelectorAll('[data-parallax]'))
+
+      let lastY = window.scrollY
+      let lastT = performance.now()
+      let ticking = false
+      let scrollTimer = 0
+
+      const applyScrollFx = () => {
+        ticking = false
+        const y = window.scrollY
+
+        if (bgLayer) bgLayer.style.transform = `translate3d(0, ${y * 0.01}px, 0) scale(1.03)`
+        if (meshLayer) meshLayer.style.transform = `translate3d(0, ${y * 0.015}px, 0)`
+
+        for (const el of parallaxEls) {
+          const f = Number(el.dataset.parallax || 0)
+          el.style.transform = `translate3d(0, ${y * f}px, 0)`
+        }
+      }
+
+      const onScroll = () => {
+        document.body.classList.add('is-scrolling')
+        window.clearTimeout(scrollTimer)
+        scrollTimer = window.setTimeout(() => document.body.classList.remove('is-scrolling'), 140)
+
+        const now = performance.now()
+        const y = window.scrollY
+        const dt = Math.max(16, now - lastT)
+        const dy = y - lastY
+        lastY = y
+        lastT = now
+        void (dy / dt)
+
+        if (!ticking) {
+          ticking = true
+          requestAnimationFrame(applyScrollFx)
+        }
+      }
+
+      window.addEventListener('scroll', onScroll, { passive: true })
+      onScroll()
+    }
+  </script>
+</body>
+</html>
